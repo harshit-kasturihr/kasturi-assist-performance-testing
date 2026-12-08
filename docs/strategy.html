@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Kasturi Assist – Performance Test Strategy</title>
+<style>
+@page { size: A4; margin: 18mm 15mm; }
+body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 10.5pt; color: #1f2937; line-height: 1.45; }
+h1 { font-size: 22pt; color: #0f3d6e; margin: 0 0 4px; }
+h2 { font-size: 14pt; color: #0f3d6e; border-bottom: 2px solid #0f3d6e; padding-bottom: 3px; margin-top: 22px; page-break-after: avoid; }
+h3 { font-size: 11.5pt; margin: 14px 0 4px; }
+.meta { color: #6b7280; font-size: 9.5pt; margin-bottom: 14px; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0; page-break-inside: avoid; }
+th, td { border: 1px solid #cbd5e1; padding: 5px 7px; text-align: left; vertical-align: top; font-size: 9.5pt; }
+th { background: #e8f0fa; }
+code, pre { font-family: "DejaVu Sans Mono", monospace; font-size: 9pt; background: #f3f4f6; }
+pre { padding: 8px; border-radius: 4px; page-break-inside: avoid; }
+.box { background: #fff7e6; border-left: 4px solid #f59e0b; padding: 6px 10px; margin: 8px 0; }
+ul, ol { margin: 4px 0 4px 18px; padding: 0; }
+</style></head><body>
+
+<h1>Kasturi Assist – Performance Test Strategy</h1>
+<div class="meta">Target: UAT (https://mspl.ai/kasturi-assist) &nbsp;|&nbsp; Date: 2026-12-07 &nbsp;|&nbsp; Tools: k6 (backend/API load) + Playwright (front-end performance)<br>Status: DRAFT – awaiting approval. No tests have been executed.</div>
+
+<h2>1. Objectives</h2>
+<ul>
+<li>Measure response time, throughput and error rate of Kasturi Assist backend APIs under realistic and extreme load.</li>
+<li>Measure front-end page performance (load timings, Core Web Vitals, page weight) on key screens.</li>
+<li>Find the capacity limit and bottlenecks of the UAT environment, and provide recommendations.</li>
+<li>Deliver re-runnable, CI-ready automation with pass/fail thresholds.</li>
+</ul>
+
+<h2>2. Scope</h2>
+<table>
+<tr><th style="width:25%">In scope</th><td>Login/auth, dashboard, listing and search screens, create/update/submit flows, any report/export or upload flows discovered during crawl, the APIs behind them.</td></tr>
+<tr><th>Out of scope</th><td>Production, third-party services (email/SMS/payment gateways), security/penetration testing, infrastructure-level tuning.</td></tr>
+<tr><th>Environment</th><td>UAT only. Test user: one credential supplied (stored in a git-ignored <code>.env</code>, never in scripts or reports).</td></tr>
+</table>
+
+<h2>3. Tooling</h2>
+<table>
+<tr><th>Layer</th><th>Tool</th><th>What it measures</th></tr>
+<tr><td>Backend / API load</td><td>k6 (JavaScript)</td><td>Response time (avg, p90, p95, p99), requests/sec, error %, checks, thresholds</td></tr>
+<tr><td>Front-end performance</td><td>Playwright (TypeScript) + browser Performance APIs</td><td>TTFB, FCP, LCP, CLS, DOMContentLoaded, load, request count, transfer size, slowest requests</td></tr>
+<tr><td>Reporting</td><td>k6 JSON/summary + HTML report; Playwright HTML report + JSON metrics</td><td>Consolidated report with findings</td></tr>
+</table>
+
+<h2>4. Step-by-step plan (what I will do, in order)</h2>
+<h3>Phase 0 – Setup (no load on UAT)</h3>
+<ol>
+<li>Install k6 (needs sudo apt or binary download – will ask before running).</li>
+<li>Scaffold the project and install Playwright dependencies.</li>
+<li>Store the credentials in <code>.env</code> (git-ignored); commit only <code>.env.example</code>.</li>
+</ol>
+<h3>Phase 1 – Discovery (single user, read-only browsing)</h3>
+<ol start="4">
+<li>Open the UAT URL with Playwright, log in, and walk through the main screens.</li>
+<li>Record network traffic (HAR) to identify API endpoints, auth mechanism (token/cookie), headers and payloads.</li>
+<li>Produce a flow and endpoint inventory, and classify them as read-only or data-changing.</li>
+<li>Checkpoint: share the inventory with you and agree on which flows are safe to load.</li>
+</ol>
+<h3>Phase 2 – Front-end baseline (Playwright)</h3>
+<ol start="8">
+<li>Write a spec per key screen, measuring TTFB/FCP/LCP/CLS, load times, request count, page weight.</li>
+<li>Run each screen 5 times (cold and warm cache) and report median and worst case.</li>
+<li>Capture the slowest API calls per screen.</li>
+</ol>
+<h3>Phase 3 – k6 script development</h3>
+<ol start="11">
+<li>Build the shared library (login helper, token reuse, checks, thresholds).</li>
+<li>Build one scenario per flow, with data-changing flows tagged and disabled by default.</li>
+<li>Run a <b>smoke test</b> (1–2 virtual users, ~1 min) to validate the scripts.</li>
+</ol>
+<h3>Phase 4 – Load execution (each stage only after your approval)</h3>
+<table>
+<tr><th>Test</th><th>Profile (initial proposal)</th><th>Purpose</th></tr>
+<tr><td>Smoke</td><td>1–2 VUs, 1 min</td><td>Validate scripts and environment</td></tr>
+<tr><td>Load</td><td>Ramp to 25 VUs over 2 min, hold 10 min, ramp down</td><td>Normal expected traffic</td></tr>
+<tr><td>Stress</td><td>Step 25 → 50 → 100 → 150 VUs every 3 min, stop on error rate &gt; 10%</td><td>Find the breaking point</td></tr>
+<tr><td>Spike</td><td>10 → 100 VUs in 30 s, hold 2 min, drop</td><td>Burst handling and recovery</td></tr>
+<tr><td>Soak</td><td>25 VUs for 60 min</td><td>Memory leaks, degradation over time</td></tr>
+</table>
+<div class="box">VU numbers are placeholders. We will agree on real numbers based on your expected concurrent users. UAT may be shared with other testers, so higher stages will be scheduled with you.</div>
+<h3>Phase 5 – Analysis and reporting</h3>
+<ol start="14">
+<li>Compare results against SLA thresholds and identify slow endpoints and error patterns.</li>
+<li>Deliver a report: executive summary, graphs/tables, bottlenecks, recommendations.</li>
+</ol>
+<h3>Phase 6 – CI integration</h3>
+<ol start="16">
+<li>Add a pipeline (GitHub Actions or Jenkins, your choice): smoke on every UAT deploy, full load on demand or nightly.</li>
+<li>Thresholds fail the build when SLAs are breached; reports are stored as artifacts.</li>
+</ol>
+
+<h2>5. Proposed SLAs / pass criteria (to be confirmed)</h2>
+<table>
+<tr><th>Metric</th><th>Target</th></tr>
+<tr><td>API response time p95</td><td>&lt; 1000 ms</td></tr>
+<tr><td>Page load (LCP)</td><td>&lt; 2500 ms (Google “good” threshold)</td></tr>
+<tr><td>FCP</td><td>&lt; 1800 ms</td></tr>
+<tr><td>CLS</td><td>&lt; 0.1</td></tr>
+<tr><td>TTFB</td><td>&lt; 800 ms</td></tr>
+<tr><td>Error rate (load test)</td><td>&lt; 1%</td></tr>
+<tr><td>Check success rate</td><td>&gt; 99%</td></tr>
+</table>
+
+<h2>6. Project structure</h2>
+<pre>kasturi-assist-performance-testscripts/
+├── docs/                 strategy (HTML + PDF), reports
+├── k6/
+│   ├── config/           environments, load profiles
+│   ├── lib/              auth helper, checks, thresholds
+│   ├── scenarios/        one script per flow
+│   └── reports/          JSON / HTML output
+├── playwright-perf/
+│   ├── tests/            page performance specs
+│   ├── utils/            metrics collection helpers
+│   └── reports/
+├── .env.example          (real .env is git-ignored)
+├── package.json
+├── .github/workflows/    CI pipeline
+└── README.md</pre>
+
+<h2>7. Test data and safety rules</h2>
+<ul>
+<li>Credentials live only in <code>.env</code> and are never printed in logs or reports.</li>
+<li>Discovery and the first runs are read-only. Create/update/delete flows run only after you approve, and use clearly named test data (e.g. prefix <code>PERF_</code>) so it can be cleaned up.</li>
+<li>All runs start small and are ramped gradually. I stop immediately if the error rate or latency spikes sharply, or if UAT becomes unstable.</li>
+<li>Only the given UAT URL is targeted. No other hosts are hit.</li>
+<li>A single shared user means concurrent sessions may hit session or rate limits; I will report this if observed, and request more test users if needed.</li>
+</ul>
+
+<h2>8. Risks and assumptions</h2>
+<table>
+<tr><th>Risk / assumption</th><th>Mitigation</th></tr>
+<tr><td>UAT hardware is smaller than production, so results are indicative only</td><td>Report relative behaviour and the capacity ratio, not production guarantees</td></tr>
+<tr><td>WAF, rate limiting or captcha may block load</td><td>Detect during smoke; ask IT to whitelist the test source IP</td></tr>
+<tr><td>Shared single-user login may be invalidated by concurrent sessions</td><td>Request additional test users if needed</td></tr>
+<tr><td>Other users on UAT affected by load</td><td>Agree on a test window; ramp gradually</td></tr>
+<tr><td>No server-side monitoring access</td><td>Rely on client-side metrics; request CPU/memory dashboards if available</td></tr>
+</table>
+
+<h2>9. Deliverables</h2>
+<ul>
+<li>k6 scripts (smoke, load, stress, spike, soak) and Playwright performance specs</li>
+<li>Endpoint and flow inventory</li>
+<li>Front-end baseline report per screen</li>
+<li>Load test results report with bottleneck analysis and recommendations</li>
+<li>CI pipeline configuration and README for re-running the suite</li>
+</ul>
+
+<h2>10. Approval needed</h2>
+<ul>
+<li>Approve this strategy and the Phase 0–1 actions (install k6, read-only discovery).</li>
+<li>Confirm the SLAs and the expected concurrent users.</li>
+<li>Confirm the test window and that UAT may be loaded.</li>
+</ul>
+</body></html>

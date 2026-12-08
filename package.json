@@ -1,0 +1,14 @@
+{
+  "name": "kasturi-assist-performance-testscripts",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "perf:fe": "playwright test -c playwright-perf/playwright.config.ts",
+    "perf:discover": "playwright test -c playwright-perf/playwright.config.ts discover"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "dotenv": "^18.0.10",
+    "typescript": "^7.0.2"
+  }
+}

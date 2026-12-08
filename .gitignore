@@ -1,0 +1,6 @@
+.env
+node_modules/
+k6/reports/*
+playwright-perf/reports/*
+discovery/*.har
+test-results/

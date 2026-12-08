@@ -1,0 +1,4 @@
+login ok at 2026-12-08T10:32:28.309Z
++30s alive=false url=/login?next=/home
+SESSION EXPIRED after ~30s with activity every 30s
+probe finished
